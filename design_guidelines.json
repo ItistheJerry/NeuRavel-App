@@ -1,0 +1,180 @@
+{
+  "app_name": "NeuralRail",
+  "personality": "7 Dark-First Utility fused with 5 Brutalist/Editorial",
+  "personality_one_liner": "A high-contrast command center that shifts from a neon-lit cyberpunk transit terminal in dark mode to an editorial, Times New Roman brutalist ticketing ledger in light mode.",
+  "color": {
+    "surface": "#0F172A",
+    "onSurface": "#F8FAFC",
+    "surfaceSecondary": "#1E293B",
+    "onSurfaceSecondary": "#F1F5F9",
+    "surfaceTertiary": "#334155",
+    "onSurfaceTertiary": "#E2E8F0",
+    "surfaceInverse": "#FFFBF0",
+    "onSurfaceInverse": "#111111",
+    "brand": "#2DD4BF",
+    "brandPrimary": "#2DD4BF",
+    "onBrandPrimary": "#0F172A",
+    "brandSecondary": "#A855F7",
+    "onBrandSecondary": "#FFFFFF",
+    "brandTertiary": "#3B82F6",
+    "onBrandTertiary": "#FFFFFF",
+    "success": "#22C55E",
+    "onSuccess": "#000000",
+    "warning": "#F59E0B",
+    "onWarning": "#000000",
+    "error": "#EF4444",
+    "onError": "#FFFFFF",
+    "info": "#3B82F6",
+    "onInfo": "#FFFFFF",
+    "border": "#2DD4BF",
+    "borderStrong": "#A855F7",
+    "divider": "#334155",
+    "lightModeOverrides": {
+      "surface": "#FFFBF0",
+      "onSurface": "#111111",
+      "surfaceSecondary": "#FDF7E5",
+      "onSurfaceSecondary": "#2D3748",
+      "surfaceTertiary": "#F5EEDC",
+      "onSurfaceTertiary": "#4A5568",
+      "surfaceInverse": "#0F172A",
+      "onSurfaceInverse": "#F8FAFC",
+      "brandPrimary": "#111111",
+      "onBrandPrimary": "#FFFFFF",
+      "border": "#111111",
+      "borderStrong": "#000000",
+      "divider": "#E2E8F0"
+    }
+  },
+  "typography": {
+    "displayFontFamily": "Times New Roman",
+    "textFontFamily": "Times New Roman",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Generous spacing in light mode for an editorial feel; tighter, dashboard-style alignment in dark mode. Safe areas strictly respected. Floating CTA anchored to bottom.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 0,
+    "md": 2,
+    "lg": 4,
+    "pill": 999
+  },
+  "shadow_tier": "0",
+  "navigation": "bottom_tabs",
+  "icon_set": "Feather",
+  "glassmorphism": {
+    "enabled": "false",
+    "do's": [
+      "Use solid surfaces to maintain the brutalist and stark utility vibe.",
+      "In dark mode, simulate depth with glowing thin borders rather than blur."
+    ],
+    "dont's": [
+      "No heavy iOS blur.",
+      "No drop shadows. Use 1px borders to separate content."
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "solid surfaceSecondary",
+      "android": "solid surfaceSecondary",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Auth",
+      "purpose": "A long-form login collecting Name, Email, Phone, and Aadhar details to ensure authenticity.",
+      "states": {
+        "loading": "Centered minimalist spinner with a glowing border (dark) or thin black ring (light).",
+        "empty": "N/A",
+        "error": "A full-screen brutalist error banner indicating invalid Aadhar."
+      },
+      "layout": "Scrollable single column. Inputs are stacked vertically with thin borders and sharp corners. Labels sit above inputs. Primary 'Authenticate' CTA is sticky at the bottom."
+    },
+    {
+      "name": "Hub Dashboard",
+      "purpose": "The main command center showing active passes, balance, and quick transit actions.",
+      "states": {
+        "loading": "Skeleton blocks with sharp borders pulsing.",
+        "empty": "No active passes: 'Start a journey' outlined button.",
+        "error": "System alert: 'Transit network offline'."
+      },
+      "layout": "Top section: High-contrast active balance and tier (e.g., Platinum) on a dark/light card. Middle section: Marquee/List of live alerts (Terminal Arrivals). Middle section 2: Glowing QR code container for Active Pass. Bottom: 3-column quick action grid (Trains, Flights, Cabs)."
+    },
+    {
+      "name": "Station 3D & Lounge",
+      "purpose": "Allows users to view the station, select premium lounges (Zenith Pod, Nova Suite), and see the 30-min hold timer.",
+      "states": {
+        "loading": "Loading 3D asset placeholder.",
+        "empty": "No lounges available.",
+        "error": "Failed to load station map."
+      },
+      "layout": "Hero: Large image of the lounge/station. Below Hero: Prominent countdown timer (30:00 hold). Main body: Scrollable list of lounges with occupancy bars. Bottom sticky CTA: 'Reserve for 50% Refund Hold'."
+    },
+    {
+      "name": "Claude Booking Assistant",
+      "purpose": "Chat interface where AI suggests the best timings, routes, and applies credits.",
+      "states": {
+        "loading": "AI typing indicator.",
+        "empty": "Start a new request ('Find me a train to Mumbai').",
+        "error": "Network error, retry message."
+      },
+      "layout": "Standard chat layout. AI responses can embed 'Booking Cards' with thin borders. Text input at bottom with 'Send' action."
+    },
+    {
+      "name": "Rewards & History",
+      "purpose": "Shows past trips, credit balance, and the 'Station Hygiene' donation toggle.",
+      "states": {
+        "loading": "Spinner.",
+        "empty": "No past journeys.",
+        "error": "Unable to load ledger."
+      },
+      "layout": "Top: Current credits balance. Middle: Fractional donation toggle card (e.g., 'Round up ₹4 for Station Hygiene'). Bottom: Scrollable ledger of past bookings. Each row uses thin bottom dividers."
+    }
+  ],
+  "images": {
+    "train_hero": {
+      "url": "https://images.pexels.com/photos/17153790/pexels-photo-17153790.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "alt": "Cargo train in transit"
+    },
+    "lounge_zenith": {
+      "url": "https://images.pexels.com/photos/28347472/pexels-photo-28347472.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "alt": "Minimalist luxury zenith lounge"
+    }
+  },
+  "haptics": {
+    "primary_button_press": "impactLight",
+    "tab_switch": "selection",
+    "toggle_donation": "impactMedium",
+    "booking_hold_started": "notificationSuccess",
+    "ai_message_received": "impactLight"
+  },
+  "instructions_to_main_agent": [
+    "CRITICAL: The app has two strictly distinct themes. Light mode MUST use '#FFFBF0' background, thin black outlines, and Times New Roman font (system font 'Times New Roman' is fine in React Native text styles). Dark mode MUST use dark slate '#0F172A', and thin glowing borders. Since React Native borders don't 'glow' natively, simulate neon glow by using teal (#2DD4BF) and purple (#A855F7) colors on border widths of 1px or 2px, and potentially small shadow/elevation in dark mode.",
+    "Implement the 'Times New Roman' font specifically for Light Mode text. You can apply it dynamically based on the color scheme.",
+    "Borders are critical for the Brutalist layout: use sharp corners (radius 0 or 2) and 1px borders around cards, form inputs, and buttons.",
+    "Include a 'Station Hygiene' donation toggle in the Rewards screen as requested.",
+    "Create the Claude AI chat interface with embedded actionable 'booking cards'.",
+    "Ensure the Hub Dashboard contains the Active Pass QR code, balance, and quick actions (Trains, Flights, Cabs).",
+    "Ensure every screen has the required loading, empty, and error states.",
+    "Implement a 30-minute hold timer visual in the Station/Lounge booking flow."
+  ]
+}
