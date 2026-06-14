@@ -50,7 +50,7 @@ export default function Assistant() {
     setMessages([{
       id: "g0",
       role: "assistant",
-      content: "Hi — I'm your NeuralRail booking agent.\n\nI can BOOK trains/flights/cabs/lounges/passes, DONATE credits to station hygiene, or REDEEM rewards.\n\nI'll always ask you to confirm before doing anything. Try:\n• \"Book the cheapest train to Howrah\"\n• \"Donate 100 credits to hygiene\"\n• \"Redeem a food voucher\"",
+      content: "Hi — I'm your NeuRavel booking agent.\n\nI can BOOK trains/flights/cabs/lounges/passes, DONATE credits to station hygiene, or REDEEM rewards.\n\nI'll always ask you to confirm before doing anything. Try:\n• \"Book the cheapest train to Howrah\"\n• \"Donate 100 credits to hygiene\"\n• \"Redeem a food voucher\"",
       actions: [],
     }]);
   }, []);
@@ -117,7 +117,7 @@ export default function Assistant() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={["top"]}>
       <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: t.divider }}>
-        <NRText size="sm" mute style={{ letterSpacing: 2 }}>NEURAL_RAIL · AGENTIC AI</NRText>
+        <NRText size="sm" mute style={{ letterSpacing: 2 }}>NEURAVEL · AGENTIC AI</NRText>
         <NRText size="2xl" bold>Booking Agent</NRText>
       </View>
 

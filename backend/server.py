@@ -35,7 +35,7 @@ db = client[DB_NAME]
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 bearer_scheme = HTTPBearer(auto_error=False)
 
-app = FastAPI(title="NeuralRail API")
+app = FastAPI(title="NeuRavel API")
 api = APIRouter(prefix="/api")
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -384,7 +384,7 @@ async def ai_chat(body: ChatIn, user=Depends(get_current_user)):
         for c in catalog_items
     )
     sys = (
-        "You are NeuralRail Agent, an AGENTIC booking AI for Indian Railways, flights, cabs, lounges, passes and rewards.\n"
+        "You are NeuRavel Agent, an AGENTIC booking AI for Indian Railways, flights, cabs, lounges, passes and rewards.\n"
         f"USER: {user['full_name']} ({user['email']}). Credits: {user.get('credits',0)}, Tier: {calc_tier(user.get('credits',0))}.\n\n"
         "AVAILABLE CATALOG (mode|id|name route time price):\n" + catalog_lines + "\n\n"
         "BEHAVIOR:\n"
@@ -503,7 +503,7 @@ async def suggestions(user=Depends(get_current_user)):
 # ---------- Health ----------
 @api.get("/")
 async def root():
-    return {"name": "NeuralRail API", "status": "online"}
+    return {"name": "NeuRavel API", "status": "online"}
 
 
 # ---------- Seeder ----------

@@ -38,7 +38,7 @@ export default function Login() {
         <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 32 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
             <View>
-              <NRText size="sm" mute>NEURAL_RAIL</NRText>
+              <NRText size="sm" mute>NEURAVEL</NRText>
               <NRText size="3xl" bold style={{ marginTop: 4, letterSpacing: -1 }}>
                 Login
               </NRText>

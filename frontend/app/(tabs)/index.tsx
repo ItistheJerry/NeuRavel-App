@@ -102,7 +102,7 @@ export default function Hub() {
         {/* Header */}
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <View>
-            <NRText size="sm" mute style={{ letterSpacing: 2 }}>RAIL_CORE · TRANSIT HUB</NRText>
+            <NRText size="sm" mute style={{ letterSpacing: 2 }}>NEURAVEL · TRANSIT HUB</NRText>
             <NRText size="xl" bold style={{ marginTop: 2 }}>Hi, {user?.full_name?.split(" ")[0]}</NRText>
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>

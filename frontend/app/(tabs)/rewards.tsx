@@ -83,7 +83,7 @@ export default function Rewards() {
         contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.brand} />}
       >
-        <NRText size="sm" mute style={{ letterSpacing: 2 }}>RAIL_CORE · REWARDS & IMPACT</NRText>
+        <NRText size="sm" mute style={{ letterSpacing: 2 }}>NEURAVEL · REWARDS & IMPACT</NRText>
         <NRText size="2xl" bold style={{ marginTop: 4, marginBottom: 16 }}>Your Ledger</NRText>
 
         {/* Tier card */}

@@ -104,7 +104,7 @@ export default function Book() {
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={["top"]}>
       {/* Sticky chip row */}
       <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8, backgroundColor: t.bg }}>
-        <NRText size="sm" mute style={{ letterSpacing: 2, marginBottom: 4 }}>RAIL_CORE · BOOKING</NRText>
+        <NRText size="sm" mute style={{ letterSpacing: 2, marginBottom: 4 }}>NEURAVEL · BOOKING</NRText>
         <NRText size="2xl" bold>Select Mode</NRText>
       </View>
       <ScrollView
