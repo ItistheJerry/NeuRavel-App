@@ -562,7 +562,172 @@ async def seed():
 @app.on_event("startup")
 async def startup():
     await db.users.create_index("email", unique=True)
+    await db.proposals.create_index("user_id")
+    await db.proposals.create_index("dedup_key")
     await seed()
+    asyncio.create_task(_proposal_loop())
+
+
+# ---------- Background Polling Agent ----------
+PROPOSAL_INTERVAL_SEC = 90
+PROPOSAL_TTL_MIN = 30
+
+
+async def _generate_proposals_for_user(user: dict) -> int:
+    uid = user["id"]
+    past = await db.bookings.find({"user_id": uid}, {"_id": 0}).sort("created_at", -1).to_list(50)
+    if not past:
+        return 0
+    catalog_items = await db.catalog.find({}, {"_id": 0}).to_list(200)
+    proposals: list[dict] = []
+
+    train_bookings = [b for b in past if b["mode"] == "train"]
+    if train_bookings:
+        last = train_bookings[0]["item_snapshot"]
+        cands = [c for c in catalog_items if c["mode"] == "train" and c.get("destination") == last.get("destination")]
+        if cands:
+            it = cands[0]
+            surge = int(it["price"] * 1.3)
+            proposals.append({
+                "id": str(uuid.uuid4()),
+                "user_id": uid,
+                "kind": "tatkal_window",
+                "title": f"⚡ Tatkal window open: {it['name']}",
+                "subtitle": f"{it.get('origin')} → {it.get('destination')} · 4h window · ₹{surge} (surge)",
+                "action": {"type": "book", "mode": "train", "item_id": it["id"], "name": it["name"], "price": surge},
+                "dedup_key": f"{uid}|tatkal|{it['id']}",
+                "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=PROPOSAL_TTL_MIN)).isoformat(),
+                "created_at": now_iso(),
+            })
+
+    if len(train_bookings) >= 1:
+        lounges = [c for c in catalog_items if c["mode"] == "lounge"]
+        if lounges:
+            it = min(lounges, key=lambda c: c.get("price", 999999))
+            proposals.append({
+                "id": str(uuid.uuid4()),
+                "user_id": uid,
+                "kind": "lounge_upgrade",
+                "title": "☕ Recharge before your next train",
+                "subtitle": f"{it['name']} · ₹{it['price']} · 30m",
+                "action": {"type": "book", "mode": "lounge", "item_id": it["id"], "name": it["name"], "price": it["price"]},
+                "dedup_key": f"{uid}|lounge|{it['id']}",
+                "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=PROPOSAL_TTL_MIN)).isoformat(),
+                "created_at": now_iso(),
+            })
+
+    flight_bookings = [b for b in past if b["mode"] == "flight"]
+    if flight_bookings:
+        flights = [c for c in catalog_items if c["mode"] == "flight"]
+        if flights:
+            it = min(flights, key=lambda c: c.get("price", 999999))
+            proposals.append({
+                "id": str(uuid.uuid4()),
+                "user_id": uid,
+                "kind": "off_peak_flight",
+                "title": "✈️ Off-peak flight deal",
+                "subtitle": f"{it['name']} · {it.get('origin')}→{it.get('destination')} · ₹{it['price']}",
+                "action": {"type": "book", "mode": "flight", "item_id": it["id"], "name": it["name"], "price": it["price"]},
+                "dedup_key": f"{uid}|flight_deal|{it['id']}",
+                "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=PROPOSAL_TTL_MIN)).isoformat(),
+                "created_at": now_iso(),
+            })
+
+    inserted = 0
+    for p in proposals:
+        exists = await db.proposals.find_one({"dedup_key": p["dedup_key"]}, {"_id": 0})
+        if not exists:
+            await db.proposals.insert_one(p)
+            inserted += 1
+    return inserted
+
+
+async def _proposal_loop():
+    log.info("Proposal agent: started (interval=%ss)", PROPOSAL_INTERVAL_SEC)
+    await asyncio.sleep(5)
+    while True:
+        try:
+            users = await db.users.find({}, {"_id": 0}).to_list(1000)
+            total = 0
+            for u in users:
+                total += await _generate_proposals_for_user(u)
+            now = datetime.now(timezone.utc).isoformat()
+            await db.proposals.delete_many({"expires_at": {"$lt": now}, "status": {"$ne": "accepted"}})
+            if total:
+                log.info("Proposal agent: created %d new proposals", total)
+        except Exception:
+            log.exception("Proposal agent loop error")
+        await asyncio.sleep(PROPOSAL_INTERVAL_SEC)
+
+
+@api.get("/proposals")
+async def list_proposals(user=Depends(get_current_user)):
+    now = datetime.now(timezone.utc).isoformat()
+    items = await db.proposals.find(
+        {"user_id": user["id"], "expires_at": {"$gte": now}, "status": {"$ne": "dismissed"}},
+        {"_id": 0},
+    ).sort("created_at", -1).to_list(20)
+    return items
+
+
+@api.post("/proposals/seed")
+async def proposals_seed(user=Depends(get_current_user)):
+    n = await _generate_proposals_for_user(user)
+    return {"created": n}
+
+
+@api.post("/proposals/{pid}/dismiss")
+async def dismiss_proposal(pid: str, user=Depends(get_current_user)):
+    r = await db.proposals.update_one(
+        {"id": pid, "user_id": user["id"]},
+        {"$set": {"status": "dismissed", "dismissed_at": now_iso()}},
+    )
+    if r.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Proposal not found")
+    return {"ok": True}
+
+
+@api.post("/proposals/{pid}/accept")
+async def accept_proposal(pid: str, user=Depends(get_current_user)):
+    p = await db.proposals.find_one({"id": pid, "user_id": user["id"]}, {"_id": 0})
+    if not p:
+        raise HTTPException(status_code=404, detail="Proposal not found")
+    act = p.get("action", {})
+    if act.get("type") != "book" or not act.get("item_id") or not act.get("mode"):
+        raise HTTPException(status_code=400, detail="Unsupported proposal action")
+    item = await db.catalog.find_one({"id": act["item_id"], "mode": act["mode"]}, {"_id": 0})
+    if not item:
+        raise HTTPException(status_code=404, detail="Item not in catalog")
+    base = float(item.get("price", 0))
+    earned = int(base / 10)
+    bid = str(uuid.uuid4())
+    booking = {
+        "id": bid,
+        "user_id": user["id"],
+        "mode": act["mode"],
+        "item_id": act["item_id"],
+        "item_snapshot": {
+            "name": item.get("name"),
+            "origin": item.get("origin"),
+            "destination": item.get("destination"),
+            "depart_at": item.get("depart_at"),
+            "duration": item.get("duration"),
+        },
+        "passengers": 1,
+        "amount": base,
+        "credits_earned": earned,
+        "status": "CONFIRMED",
+        "hold_until": (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat(),
+        "qr_code": f"NR-{bid[:8].upper()}",
+        "confirmed_at": now_iso(),
+        "created_at": now_iso(),
+        "source": "agent_proposal",
+    }
+    await db.bookings.insert_one(booking)
+    await db.users.update_one({"id": user["id"]}, {"$inc": {"credits": earned}})
+    await db.proposals.update_one({"id": p["id"]}, {"$set": {"status": "accepted", "accepted_at": now_iso()}})
+    booking.pop("_id", None)
+    return {"ok": True, "booking": booking}
 
 
 @app.on_event("shutdown")

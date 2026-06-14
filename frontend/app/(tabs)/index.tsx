@@ -12,6 +12,7 @@ interface Alert { id: string; kind: string; title: string; body: string; }
 interface Arrival { id: string; line: string; destination: string; arrival: string; status: string; }
 interface Booking { id: string; mode: string; status: string; qr_code: string; item_snapshot: any; }
 interface Suggestion { kind: string; title: string; subtitle: string; item: any; }
+interface Proposal { id: string; kind: string; title: string; subtitle: string; action: any; expires_at: string; status?: string; }
 
 export default function Hub() {
   const { t, toggle } = useTheme();
@@ -20,26 +21,55 @@ export default function Hub() {
   const [arrivals, setArrivals] = useState<Arrival[]>([]);
   const [activePass, setActivePass] = useState<Booking | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [a, ar, p, sg] = await Promise.all([
+      const [a, ar, p, sg, pr] = await Promise.all([
         api<Alert[]>("/alerts", { auth: false }),
         api<Arrival[]>("/arrivals", { auth: false }),
         api<Booking | {}>("/bookings/active"),
         api<Suggestion[]>("/suggestions"),
+        api<Proposal[]>("/proposals"),
       ]);
       setAlerts(a);
       setArrivals(ar);
       setActivePass(("id" in (p as any)) ? (p as Booking) : null);
       setSuggestions(sg);
+      setProposals(pr);
       await refresh();
     } finally {
       setLoading(false);
     }
   }, [refresh]);
+
+  const acceptProposal = async (pid: string) => {
+    setPendingId(pid); setFeedback("");
+    try {
+      const r = await api<any>(`/proposals/${pid}/accept`, { method: "POST" });
+      setFeedback(`✓ Booked · ${r.booking.qr_code} · +${r.booking.credits_earned} CR`);
+      await load();
+    } catch (e: any) { setFeedback(e?.message || "Failed"); }
+    finally { setPendingId(null); }
+  };
+  const dismissProposal = async (pid: string) => {
+    setPendingId(pid); setFeedback("");
+    try {
+      await api(`/proposals/${pid}/dismiss`, { method: "POST" });
+      setProposals((x) => x.filter((p) => p.id !== pid));
+    } catch (e: any) { setFeedback(e?.message || "Failed"); }
+    finally { setPendingId(null); }
+  };
+  const generateProposals = async () => {
+    try {
+      await api("/proposals/seed", { method: "POST" });
+      await load();
+    } catch {}
+  };
 
   useEffect(() => { load(); }, [load]);
 
@@ -136,6 +166,50 @@ export default function Hub() {
             </View>
           </NeonCard>
         )}
+
+        {/* Agent Proposals (background polling agent) */}
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 20, marginBottom: 8 }}>
+          <NRText size="sm" mute style={{ letterSpacing: 2 }}>🔮 AGENT PROPOSALS · LIVE</NRText>
+          <Pressable testID="generate-proposals" onPress={generateProposals} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
+            <NRText size="sm" style={{ color: t.brand, letterSpacing: 1 }}>⟲ SCAN</NRText>
+          </Pressable>
+        </View>
+        {!!feedback && (
+          <View testID="hub-feedback" style={{ padding: 10, borderWidth: 1, borderColor: t.brand, marginBottom: 8 }}>
+            <NRText size="sm" style={{ color: t.brand }}>{feedback}</NRText>
+          </View>
+        )}
+        {proposals.length === 0 ? (
+          <NeonCard glow="none" style={{ marginBottom: 8 }}>
+            <NRText size="sm" mute>No active proposals. Book something — the background agent scans your patterns every ~90s and surfaces Tatkal / lounge / off-peak deals here.</NRText>
+          </NeonCard>
+        ) : (
+          proposals.map((p) => (
+            <NeonCard key={p.id} glow="tertiary" style={{ marginBottom: 8 }} testID={`proposal-${p.id}`}>
+              <NRText bold>{p.title}</NRText>
+              <NRText size="sm" mute style={{ marginTop: 2 }}>{p.subtitle}</NRText>
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <NeonButton
+                    testID={`proposal-accept-${p.id}`}
+                    title={pendingId === p.id ? "WORKING..." : "ACCEPT & BOOK"}
+                    onPress={() => acceptProposal(p.id)}
+                    disabled={pendingId === p.id}
+                  />
+                </View>
+                <Pressable
+                  testID={`proposal-dismiss-${p.id}`}
+                  onPress={() => dismissProposal(p.id)}
+                  disabled={pendingId === p.id}
+                  style={{ paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: t.divider, opacity: pendingId === p.id ? 0.4 : 1 }}
+                >
+                  <NRText size="sm" mute style={{ letterSpacing: 1 }}>DISMISS</NRText>
+                </Pressable>
+              </View>
+            </NeonCard>
+          ))
+        )}
+
 
         {/* Smart Suggestions (pattern-learning) */}
         {suggestions.length > 0 && (
