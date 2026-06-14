@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { api, setToken, getToken } from "./api";
+import { registerForPush } from "./push";
 
 export interface User {
   id: string;
@@ -36,6 +37,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       const u = await api<User>("/auth/me");
       setUser(u);
+      // Fire-and-forget push registration (tokens rotate, so call on every refresh)
+      registerForPush(u.id).catch(() => {});
     } catch {
       await setToken(null);
       setUser(null);
@@ -57,6 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     await setToken(r.token);
     setUser(r.user);
+    registerForPush(r.user.id).catch(() => {});
   };
 
   const signUp = async (data: any) => {
@@ -67,6 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     await setToken(r.token);
     setUser(r.user);
+    registerForPush(r.user.id).catch(() => {});
   };
 
   const signOut = async () => {

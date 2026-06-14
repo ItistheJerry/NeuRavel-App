@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from passlib.context import CryptContext
 from jose import jwt, JWTError
 from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
+import httpx
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
@@ -26,6 +27,13 @@ JWT_SECRET = os.environ.get("JWT_SECRET", "change-me")
 JWT_ALGORITHM = os.environ.get("JWT_ALGORITHM", "HS256")
 JWT_EXPIRES_MINUTES = int(os.environ.get("JWT_EXPIRES_MINUTES", "10080"))
 EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY", "")
+EMERGENT_PUSH_KEY = os.environ.get("EMERGENT_PUSH_KEY", "placeholder")
+PUSH_BASE_URL = "https://integrations.emergentagent.com"
+_push_client = httpx.AsyncClient(
+    base_url=PUSH_BASE_URL,
+    headers={"X-Push-Key": EMERGENT_PUSH_KEY},
+    timeout=10.0,
+)
 
 # Mongo
 client = AsyncIOMotorClient(MONGO_URL)
@@ -100,6 +108,30 @@ class DonationIn(BaseModel):
 class ChatIn(BaseModel):
     session_id: str
     message: str
+
+
+class RegisterPushBody(BaseModel):
+    user_id: str
+    platform: str
+    device_token: str
+
+
+async def send_push(recipients: list, data: dict, idempotency_key: str | None = None) -> None:
+    if not recipients:
+        return
+    if len(recipients) > 100:
+        raise ValueError("max 100 recipients per /trigger call; chunk before sending")
+    if "title" not in data or "message" not in data:
+        raise ValueError("data must include title and message")
+    payload: dict = {"recipients": recipients, "data": data}
+    if idempotency_key:
+        payload["$idempotency_key"] = idempotency_key
+    resp = await _push_client.post("/api/v1/push/trigger", json=payload)
+    if resp.status_code == 401:
+        raise HTTPException(500, "EMERGENT_PUSH_KEY missing or invalid")
+    if resp.status_code >= 500:
+        raise HTTPException(502, "Push provider unavailable")
+    resp.raise_for_status()
 
 
 def mask_aadhar(a: str) -> str:
@@ -500,6 +532,18 @@ async def suggestions(user=Depends(get_current_user)):
     return out[:3]
 
 
+# ---------- Push Notifications ----------
+@api.post("/register-push", status_code=201)
+async def register_push(body: RegisterPushBody):
+    resp = await _push_client.post("/api/v1/push/users/register", json=body.model_dump())
+    if resp.status_code == 401:
+        raise HTTPException(500, "EMERGENT_PUSH_KEY missing or invalid")
+    if resp.status_code >= 500:
+        raise HTTPException(502, "Push provider unavailable")
+    resp.raise_for_status()
+    return {"status": "registered"}
+
+
 # ---------- Health ----------
 @api.get("/")
 async def root():
@@ -639,6 +683,19 @@ async def _generate_proposals_for_user(user: dict) -> int:
         if not exists:
             await db.proposals.insert_one(p)
             inserted += 1
+            # Fire push notification (non-blocking)
+            try:
+                await send_push(
+                    recipients=[uid],
+                    data={
+                        "title": p["title"],
+                        "message": p["subtitle"],
+                        "action_url": "/(tabs)",
+                    },
+                    idempotency_key=p["dedup_key"],
+                )
+            except Exception as e:
+                log.warning("Push notification failed (non-blocking): %s", e)
     return inserted
 
 
